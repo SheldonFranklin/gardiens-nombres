@@ -1,6 +1,6 @@
 {
-  "name": "Les Gardiens des Nombres",
-  "short_name": "Gardiens",
+  "name": "PokéMaths",
+  "short_name": "PokéMaths",
   "description": "Attrape des créatures en réussissant des calculs du programme de CE1.",
   "lang": "fr",
   "start_url": "./",
