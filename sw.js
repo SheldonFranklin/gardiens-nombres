@@ -1,7 +1,7 @@
 // Garde le jeu disponible hors ligne. Les fichiers sont servis depuis le cache,
 // puis mis à jour en arrière-plan : une nouvelle version mise en ligne
 // apparaît au lancement suivant.
-const CACHE = 'gardiens-v3';
+const CACHE = 'gardiens-v4';
 const FILES = [
   './',
   'index.html',

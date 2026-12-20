@@ -63,7 +63,7 @@ header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px
 @media(max-width:640px){.map{aspect-ratio:3/4.2}.zone{width:44%}.partner{width:30%}}
 /* zone screen */
 .zhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:center}
-.wilds{display:flex;gap:8px;justify-content:center}
+.wilds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .wilds div{width:30%;text-align:center;font-size:13px;font-weight:600}
 .path{display:grid;gap:10px;max-width:560px;margin:12px auto 0}
 .lv{display:flex;align-items:center;gap:12px;background:var(--soft);color:var(--cink);border-radius:20px;padding:10px 14px;text-align:left;min-height:66px;box-shadow:0 4px 0 rgba(0,0,0,.1)}
@@ -255,7 +255,24 @@ html{touch-action:manipulation}button{-webkit-user-select:none;user-select:none}
  .zone .lbl{font-size:12px;padding:2px 7px;border-radius:10px}.zone .st{font-size:10px}.partner .nm{font-size:11px}
  .card.solo .q{font-size:42px}.card.solo .key{min-height:min(42px,9dvh);font-size:20px}.tbar{margin-bottom:4px}.score{margin-bottom:2px;font-size:15px}
 }
-@media(prefers-reduced-motion:reduce){.hop,.float,.shake,.dodge,.lunge,.hit{animation:none!important}.evo .a,.evo .b,.evo .late{animation-duration:.01s!important;animation-delay:0s!important}}
+.ball{position:absolute;z-index:4;pointer-events:none;will-change:transform}
+.ball svg{display:block;width:100%;height:100%;overflow:visible}
+@keyframes toss{0%{transform:translate(0,0) rotate(0)}45%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5 - 70px)) rotate(300deg)}100%{transform:translate(var(--dx),var(--dy)) rotate(640deg)}}
+.ball.toss{animation:toss .85s cubic-bezier(.3,.6,.5,1) forwards}
+@keyframes drop{0%{transform:translate(var(--dx),var(--dy))}60%{transform:translate(var(--dx),calc(var(--dy) + var(--gy)))}78%{transform:translate(var(--dx),calc(var(--dy) + var(--gy) - 18px))}100%{transform:translate(var(--dx),calc(var(--dy) + var(--gy)))}}
+.ball.drop{animation:drop .6s ease-in forwards}
+.ball.landed{transform:translate(var(--dx),calc(var(--dy) + var(--gy)))}
+@keyframes wob{0%,100%{transform:rotate(0)}25%{transform:rotate(-24deg)}75%{transform:rotate(24deg)}}
+.ball.wob svg{animation:wob .6s ease-in-out}
+.ball.done svg{filter:drop-shadow(0 0 10px #ffe36e) brightness(1.12)}
+@keyframes absorb{0%{filter:none}40%{filter:brightness(0) invert(1)}100%{transform:scale(.05) translateY(30%);opacity:0;filter:brightness(0) invert(1)}}
+.foe.absorb svg{animation:absorb .5s forwards}
+@keyframes spk{0%{transform:translate(0,0) scale(.4);opacity:1}100%{transform:translate(var(--sx),var(--sy)) scale(1.2);opacity:0}}
+.spk{position:absolute;z-index:5;color:#ffd23f;font-size:24px;text-shadow:0 2px 0 rgba(0,0,0,.25);pointer-events:none;animation:spk .8s ease-out forwards}
+.throwbox{text-align:center;display:grid;gap:10px;justify-items:center;margin:auto}
+.throwbox .btn{font-size:24px;min-height:64px;padding:10px 28px}
+.throwbox svg{width:52px;height:52px}
+@media(prefers-reduced-motion:reduce){.ball,.spk,.foe.absorb svg{animation-duration:.01s!important}.hop,.float,.shake,.dodge,.lunge,.hit{animation:none!important}.evo .a,.evo .b,.evo .late{animation-duration:.01s!important;animation-delay:0s!important}}
 </style>
 </head>
 <body>
@@ -340,7 +357,7 @@ const DEF={ver:1,t:0,coins:0,starter:null,partner:null,col:{},seen:[],badges:{},
  lvl:{mental:P0,add:P0,pb:P0,mul:P0},stats:{mental:[0,0],add:[0,0],pb:[0,0],mul:[0,0]},
  rec:{proc:0,add:0,mul:0,fait:0},rec2:{proc:0,add:0,mul:0,fait:0},
  unl:{lagon:P0,foret:P0,volcan:P0,pics:P0},stars:{lagon:Z5(),foret:Z5(),volcan:Z5(),pics:Z5()},
- noTime:false,allOpen:false,tabAuto:true,tables:[2,3,4,5,10],sound:true,played:0};
+ easy:{pics:0},noTime:false,allOpen:false,tabAuto:true,tables:[2,3,4,5,10],sound:true,played:0};
 const clone=o=>JSON.parse(JSON.stringify(o));
 function merge(d){const s=clone(DEF);for(const k in d)if(k in s)s[k]=(s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k]))?{...s[k],...d[k]}:d[k];return s}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)return merge(d)}catch(e){}return clone(DEF)}
@@ -553,7 +570,24 @@ function multiplication(p){return p>=2&&Math.random()<.3?fait(p-1):mulTab(p)}
 const OBJ=[['baies','baies'],['coquillages','coquillages'],['perles','perles'],['billes','billes']];
 const NAMES=['Lucie','Léo','Nina','Sami','Jade','Malo','Inès','Tom','Lina','Noé'];
 const PP={1:['pt','pt','trf','trf'],2:['pt','trf','tri','cmpS'],3:['pt','trf','tri','cmpS','cmpE','mulT'],4:['tri','cmpS','cmpE','cmpI','mulT','quot','part'],5:['cmpE','cmpI','mulT','quot','part','two','two','mix']};
+function problemEasy(){
+ const [o,u]=pick(OBJ),[n1,n2]=shuffle(NAMES.slice()),t=pick(['tot','tot','ret','ret','gain','part','plus']);
+ const seg=(v,label,x={})=>({v,label,...x});let a,b,T;
+ switch(t){
+  case 'tot':a=R(2,9);b=R(1,Math.min(9,15-a));
+   return {story:`${n1} a <b>${a}</b> ${o} dans la main gauche et <b>${b}</b> dans la main droite. Combien de ${o} cela fait-il en tout ?`,ans:a+b,sol:`${a} + ${b} = ${a+b}`,unit:u,sch:{top:{label:`? ${u}`,u:1},rows:[{segs:[seg(a,`gauche : ${a}`),seg(b,`droite : ${b}`)]}]}};
+  case 'ret':a=R(5,15);b=R(1,a-1);
+   return {story:`${n1} a <b>${a}</b> ${o}. ${n1} en perd <b>${b}</b>. Combien de ${o} a maintenant ${n1} ?`,ans:a-b,sol:`${a} − ${b} = ${a-b}`,unit:u,sch:{top:{label:`${a} ${u} au début`},rows:[{segs:[seg(b,`en moins : ${b}`),seg(a-b,'il en reste ?',{u:1})]}]}};
+  case 'gain':a=R(3,10);b=R(1,Math.min(9,15-a));
+   return {story:`${n1} a <b>${a}</b> ${o}. Un ami lui en donne <b>${b}</b> de plus. Combien de ${o} a maintenant ${n1} ?`,ans:a+b,sol:`${a} + ${b} = ${a+b}`,unit:u,sch:{top:{label:`? ${u} maintenant`,u:1},rows:[{segs:[seg(a,`avant : ${a}`),seg(b,`en plus : ${b}`)]}]}};
+  case 'part':T=R(6,15);a=R(2,T-2);
+   return {story:`Il y a <b>${T}</b> ${o} en tout. <b>${a}</b> sont dans la boîte, les autres sont par terre. Combien de ${o} sont par terre ?`,ans:T-a,sol:`${T} − ${a} = ${T-a}`,unit:u,sch:{top:{label:`${T} ${u}`},rows:[{segs:[seg(a,`boîte : ${a}`),seg(T-a,'par terre : ?',{u:1})]}]}};
+  default:a=R(3,9);b=R(1,Math.min(6,15-a));
+   return {story:`${n1} a <b>${a}</b> ${o}. ${n2} en a <b>${b}</b> de plus que ${n1}. Combien de ${o} a ${n2} ?`,ans:a+b,sol:`${a} + ${b} = ${a+b}`,unit:u,sch:{rows:[{name:n2,segs:[seg(a+b,'?',{u:1})]},{name:n1,segs:[seg(a,`${a}`),seg(b,`${b} de plus`,{gap:1})]}]}};
+ }
+}
 function problem(p){
+ if(p===0)return problemEasy();
  const N=p===1?99:p===2?300:999,[o,u]=pick(OBJ),[n1,n2]=shuffle(NAMES.slice()),t=pick(PP[p]);
  let a,b,c,d;
  const seg=(v,label,x={})=>({v,label,...x});
@@ -637,7 +671,19 @@ const SP=[
  {id:'f3',type:'feu',shape:2,c:'#ff9f1c',n:['Escarbou','Scorbraise','Lavarmor']},
  {id:'z1',type:'eclair',shape:1,c:'#ffd23f',n:['Zapigeon','Courantaile','Orageor']},
  {id:'z2',type:'eclair',shape:0,c:'#f7b32b',n:['Étinceau','Ampérix','Fulgurex']},
- {id:'z3',type:'eclair',shape:2,c:'#e8d44d',n:['Grésillon','Dynamouf','Tonnerroc']}
+ {id:'z3',type:'eclair',shape:2,c:'#e8d44d',n:['Grésillon','Dynamouf','Tonnerroc']},
+ {id:'e4',type:'eau',shape:3,x:'ears',c:'#7be0d6',n:['Ondinet','Marinelle','Océanox']},
+ {id:'e5',type:'eau',shape:4,x:'stripes',c:'#4f6bed',n:['Algobule','Corallux','Léviamar']},
+ {id:'e6',type:'eau',shape:0,x:'spots',c:'#a5d8ff',n:['Givrillon','Banquisor','Glacialor']},
+ {id:'p4',type:'plante',shape:3,x:'ears',c:'#b7d94a',n:['Bourgeot','Cornichêne','Séquoïax']},
+ {id:'p5',type:'plante',shape:4,x:'spots',c:'#2f9e6f',n:['Champillon','Truffolin','Mycélor']},
+ {id:'p6',type:'plante',shape:1,x:'stripes',c:'#e08fd0',n:['Pistillou','Corollin','Orchidor']},
+ {id:'f4',type:'feu',shape:3,x:'antenna',c:'#ff8f5e',n:['Fumerolle','Geyserin','Magmanor']},
+ {id:'f5',type:'feu',shape:4,x:'ears',c:'#d4452f',n:['Rubiot','Charbonix','Obsidor']},
+ {id:'f6',type:'feu',shape:2,x:'stripes',c:'#ffb347',n:['Braisillon','Tigrisol','Solarex']},
+ {id:'z4',type:'eclair',shape:3,x:'spots',c:'#fff07a',n:['Voltinet','Arcanet','Tempestor']},
+ {id:'z5',type:'eclair',shape:4,x:'ears',c:'#c9a227',n:['Aimantin','Magnétox','Polarior']},
+ {id:'z6',type:'eclair',shape:0,x:'belly',c:'#f4a6ff',n:['Néonette','Lumignon','Aurorax']}
 ];
 const SPI=Object.fromEntries(SP.map(s=>[s.id,s]));
 const EVO=[0,30,90];
@@ -648,7 +694,9 @@ function mon(id,st,cls=''){
  const sp=SPI[id],c=sp.c,d=shade(c,-.28),l=shade(c,.6),T=sp.type,s=[.72,.87,1][st-1];
  const B=[{p:'M20 72C20 40 40 26 60 26S100 40 100 72C100 98 82 108 60 108S20 98 20 72Z',t:26,ey:62,w:40},
   {p:'M30 80C30 42 44 20 60 20S90 42 90 80C90 101 78 108 60 108S30 101 30 80Z',t:20,ey:58,w:30},
-  {p:'M14 82C14 54 34 42 60 42S106 54 106 82C106 101 88 108 60 108S14 101 14 82Z',t:42,ey:72,w:46}][sp.shape];
+  {p:'M14 82C14 54 34 42 60 42S106 54 106 82C106 101 88 108 60 108S14 101 14 82Z',t:42,ey:72,w:46},
+  {p:'M26 84C26 48 40 16 60 16S94 48 94 84C94 102 80 108 60 108S26 102 26 84Z',t:16,ey:54,w:34},
+  {p:'M18 80C14 56 30 40 46 46C52 34 68 34 74 46C90 40 106 56 102 80C100 100 84 108 60 108S20 100 18 80Z',t:38,ey:70,w:42}][sp.shape];
  const t=B.t,ey=B.ey,W=B.w,R2=60+W,L2=60-W;let back='',top='';
  if(st===3)back+=`<circle cx="60" cy="68" r="60" fill="${l}" opacity=".35"/>`;
  if(T==='feu'){
@@ -672,6 +720,12 @@ function mon(id,st,cls=''){
   top+=ear(-1)+ear(1)+`<path d="M50 ${t+12}L56 ${t+18}L60 ${t+12}L64 ${t+18}L70 ${t+12}" stroke="${d}" stroke-width="3" fill="none" stroke-linejoin="round"/>`;
   if(st===3)top+=`<path d="M${L2-4} ${ey-20}l6 8l-6 2l6 8M${R2+4} ${ey-20}l-6 8l6 2l-6 8" stroke="#fff" stroke-width="3" fill="none"/>`;
  }
+ const X=sp.x;
+ if(X==='ears')back+=`<circle cx="${L2+6}" cy="${t+8}" r="12" fill="${c}"/><circle cx="${L2+6}" cy="${t+8}" r="6" fill="${l}"/><circle cx="${R2-6}" cy="${t+8}" r="12" fill="${c}"/><circle cx="${R2-6}" cy="${t+8}" r="6" fill="${l}"/>`;
+ else if(X==='stripes')top+=`<path d="M48 ${t+12}l-4 12M60 ${t+10}v14M72 ${t+12}l4 12" stroke="${d}" stroke-width="4" stroke-linecap="round"/>`;
+ else if(X==='spots')top+=`<circle cx="${60-W*.62}" cy="${ey+30}" r="5" fill="${d}" opacity=".55"/><circle cx="${60+W*.62}" cy="${ey+30}" r="5" fill="${d}" opacity=".55"/><circle cx="60" cy="${t+14}" r="4" fill="${d}" opacity=".55"/>`;
+ else if(X==='antenna')top+=`<path d="M52 ${t+4}Q44 ${t-14} 38 ${t-10}M68 ${t+4}Q76 ${t-14} 82 ${t-10}" stroke="${d}" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="38" cy="${t-11}" r="5" fill="#ffd23f"/><circle cx="82" cy="${t-11}" r="5" fill="#ffd23f"/>`;
+ else if(X==='belly')top+=`<path d="M${60-W*.4} ${ey+34}h${W*.8}M${60-W*.3} ${ey+40}h${W*.6}" stroke="${d}" stroke-width="3" stroke-linecap="round" opacity=".5"/>`;
  const brow=st>=2?`<path d="M36 ${ey-16}L54 ${ey-11}M84 ${ey-16}L66 ${ey-11}" stroke="#1b1b2f" stroke-width="3.5" stroke-linecap="round"/>`:'';
  return `<svg class="mon ${cls}" viewBox="${['-2 6 124 114','-10 -8 140 128','-14 -26 148 146'][st-1]}" aria-hidden="true"><g transform="translate(60 110) scale(${s}) translate(-60 -110)">
  <ellipse cx="60" cy="112" rx="40" ry="6" fill="#000" opacity=".16"/>${back}
@@ -684,6 +738,7 @@ function mon(id,st,cls=''){
  <path d="M51 ${ey+16}Q60 ${ey+24} 69 ${ey+16}" fill="none" stroke="#1b1b2f" stroke-width="3.5" stroke-linecap="round"/>
  </g></svg>`;
 }
+const BALL='<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="#f7f1e1" stroke="#173042" stroke-width="3"/><path d="M3 30A27 27 0 0 1 57 30Z" fill="#1fb5a8"/><path d="M3 30h54" stroke="#173042" stroke-width="4"/><circle cx="30" cy="30" r="9" fill="#fff" stroke="#173042" stroke-width="3"/><path d="M30 24l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="#ffc928"/><path d="M12 18q4-8 12-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
 const COIN='<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#ffc928" stroke="#d99a00" stroke-width="3"/><circle cx="15" cy="15" r="7" fill="none" stroke="#e8ad12" stroke-width="2"/></svg>';
 const LOCK='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" fill="#6b7c88"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#6b7c88" stroke-width="2.5"/></svg>';
 const SND_ON='<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 11h6l7-6v20l-7-6H4z" fill="#fff"/><path d="M21 10q4 5 0 10M24 6q8 9 0 18" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>';
@@ -703,7 +758,10 @@ const ZONES={
   lvn:['Parties et retraits','Comparer : « de plus »','Écarts et multiplications','Groupements et partages','Énigmes en deux étapes'],gen:problem}
 };
 const ZK=Object.keys(ZONES);
-function levelName(k,p){if(k!=='volcan')return ZONES[k].lvn[p-1];const t=tablesFor(p);return (t.length>6?'Toutes les tables':'Tables de '+t.join(', ').replace(/, (\d+)$/,' et $1'))+(p>=2?' et doubles':'')}
+function levelName(k,p){if(p===0)return 'Petits problèmes, nombres jusqu’à 15';if(k!=='volcan')return ZONES[k].lvn[p-1];const t=tablesFor(p);return (t.length>6?'Toutes les tables':'Tables de '+t.join(', ').replace(/, (\d+)$/,' et $1'))+(p>=2?' et doubles':'')}
+const starOf=(k,p)=>p===0?(S.easy?.[k]||0):(S.stars[k][p-1]||0);
+function setStar(k,p,v){if(p===0){S.easy=S.easy||{};S.easy[k]=Math.max(S.easy[k]||0,v)}else S.stars[k][p-1]=Math.max(S.stars[k][p-1]||0,v)}
+const levelsOf=k=>k==='pics'?[0,1,2,3,4,5]:[1,2,3,4,5];
 const openTo=k=>S.allOpen?5:Math.max(1,Math.min(5,S.unl[k]||1));
 const zStars=k=>S.stars[k].reduce((a,b)=>a+b,0);
 const champOpen=k=>zStars(k)>=6;
@@ -754,13 +812,13 @@ function home(){syncPending();
 
 /* ---------- zone ---------- */
 function zone(k){
- stop();G=null;const z=ZONES[k],cur=Math.min(S.lvl[z.skill],openTo(k));
+ stop();G=null;const z=ZONES[k],cur=Math.min(S.lvl[z.skill]??1,openTo(k));
  $('ztl').textContent=z.name;coinPill($('zcoins'));
  const wild=SP.filter(s=>s.type===z.type);
  $('zbody').innerHTML=`<div class="zhead"><div><p style="margin:0 0 6px"><b>${z.kid}</b> · créatures de type ${TYPES[z.type].name}</p>
  <div class="wilds">${wild.map(s=>{const own=S.col[s.id],seen=S.seen.includes(s.id);return `<div>${mon(s.id,own?own.stage:1,own?'':'sil')}${own?nameOf(s.id,own.stage):seen?nameOf(s.id,1):'???'}</div>`}).join('')}</div></div>
  <div><h2 style="font-size:22px;margin:0">Choisis ton niveau</h2><p class="note" style="margin:2px 0 0">Réussis 5 calculs pour remplir le cristal et attraper la créature. Elle s'échappe après 3 erreurs.</p></div></div>
- <div class="path">${[1,2,3,4,5].map(p=>{const open=p<=openTo(k),st=S.stars[k][p-1];return `<button class="lv ${open?'':'lock'} ${p===cur?'cur':''}" ${open?`data-cap="${k}:${p}"`:'disabled'} aria-label="Niveau ${p}${open?'':', verrouillé'}"><span class="num">${open?p:LOCK}</span><span class="ln">Niveau ${p}<small>${open?levelName(k,p):'2 étoiles au niveau '+(p-1)+' pour l’ouvrir'}</small></span><span class="s" aria-label="${st} étoiles">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span></button>`}).join('')}</div>
+ <div class="path">${levelsOf(k).map(p=>{const open=p<=openTo(k),st=starOf(k,p);return `<button class="lv ${open?'':'lock'} ${p===cur?'cur':''}" ${open?`data-cap="${k}:${p}"`:'disabled'} aria-label="Niveau ${p}${open?'':', verrouillé'}"><span class="num">${open?p:LOCK}</span><span class="ln">Niveau ${p}<small>${open?levelName(k,p):'2 étoiles au niveau '+(p-1)+' pour l’ouvrir'}</small></span><span class="s" aria-label="${st} étoiles">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span></button>`}).join('')}</div>
  <div class="champ">${mon(z.champSp,3)}<div><b>${z.champ}</b><br><span class="note" style="opacity:.95">${S.badges[k]?'Tu as gagné sa médaille ! Tu peux le défier à nouveau.':champOpen(k)?`Champion de la zone, avec ${nameOf(z.champSp,3)}.`:`Gagne 6 étoiles dans la zone pour le défier (${zStars(k)}/6).`}</span></div>
  <button class="btn" data-battle="${k}" ${champOpen(k)?'':'disabled'}>Défier</button></div>
  ${z.defis.length?`<div class="defis">${z.defis.map(id=>{const D=DEFIS[id],r=S.noTime?S.rec2[id]:S.rec[id];return `<div class="defi"><b>${S.noTime?'Entraînement':'Entraînement éclair'} : ${D.name}</b>
@@ -805,7 +863,7 @@ function startDefi(id){
  stop();const D=DEFIS[id],k=ZK.find(z=>ZONES[z].defis.includes(id));
  G={mode:S.noTime?'serie':'chrono',defi:id,zone:k,ok:0,coins:0,xp:0,qn:0,total:D.target,end:Date.now()+D.dur*1000};
  $('ptl').textContent=(S.noTime?'Entraînement : ':'Entraînement éclair : ')+D.name;$('arena').innerHTML='';show('play');nextQ();
- if(!S.noTime)G.tick=setInterval(()=>{const left=G.end-Date.now(),b=$('tb'),c=$('tl');if(b)b.style.width=Math.max(0,left/(D.dur*10))+'%';if(c)c.textContent=Math.max(0,Math.ceil(left/1000))+' s';if(left<=0)endDefi()},200);
+ if(!S.noTime)G.tick=setInterval(()=>{const left=G.end-(G.pausedAt||Date.now()),b=$('tb'),c=$('tl');if(b)b.style.width=Math.max(0,left/(D.dur*10))+'%';if(c)c.textContent=Math.max(0,Math.ceil(left/1000))+' s';if(left<=0)endDefi()},200);
 }
 function nextQ(){
  clearTimeout(G.timer);G.busy=false;G.wait=false;G.input='';
@@ -825,7 +883,7 @@ function nextQ(){
  $('qbox').innerHTML=h;
 }
 function drawDefi(){
- const D=DEFIS[G.defi],q=G.q,left=Math.max(0,G.end-Date.now()),serie=G.mode==='serie';
+ const D=DEFIS[G.defi],q=G.q,left=Math.max(0,G.end-(G.pausedAt||Date.now())),serie=G.mode==='serie';
  $('qbox').innerHTML=`<div class="tbar"><i id="tb" style="width:${serie?(G.qn-1)/G.total*100:left/(D.dur*10)}%"></i></div>
  <div class="score"><span>Bonnes réponses : <b id="sc">${G.ok}</b> · Record : ${serie?S.rec2[G.defi]:S.rec[G.defi]}</span><span id="tl">${serie?`Question ${G.qn} / ${G.total}`:Math.ceil(left/1000)+' s'}</span></div>
  <div class="q">${hole(q.txt,true)}</div>${keypad(false)}`;
@@ -851,7 +909,7 @@ function answer(ok){
  if(G.mode==='chrono'||G.mode==='serie'){
   if(ok)G.coins++;const sc=$('sc');if(sc)sc.textContent=G.ok;coinPill($('pcoins'),S.coins+G.coins);save();
   if(G.mode==='serie'){if(ok)G.timer=setTimeout(nextQ,600);else waitBtn();return}
-  G.timer=setTimeout(()=>{if(Date.now()<G.end)nextQ()},ok?350:1300);return;
+  if(ok){G.timer=setTimeout(()=>{if(Date.now()<G.end)nextQ()},350)}else{G.pausedAt=Date.now();waitBtn()}return;
  }
  let done=false;
  if(G.mode==='cap'){
@@ -864,11 +922,39 @@ function answer(ok){
  }
  if(G.mode==='cap'&&ok)G.coins++;
  coinPill($('pcoins'),S.coins+G.coins);save();
- if(done){G.timer=setTimeout(()=>G.mode==='cap'?endCap(done==='win'):endBattle(done==='win'),ok?900:2200);if(!ok&&S.noTime){clearTimeout(G.timer);G.after=done;waitBtn()}return}
- if(!ok&&S.noTime)return waitBtn();
- G.timer=setTimeout(nextQ,ok?1000:(G.q.story?3200:2400));
+ if(!ok){clearTimeout(G.timer);G.after=done||null;waitBtn();return}
+ if(done){G.timer=setTimeout(()=>G.mode==='cap'?capWin():endBattle(true),900);return}
+ G.timer=setTimeout(nextQ,1000);
 }
-function cont(){if(!G||!G.wait)return;G.wait=false;if(G.after){const d=G.after;G.after=null;return G.mode==='cap'?endCap(d==='win'):endBattle(d==='win')}if(G.mode==='serie'&&G.qn>=G.total)return endDefi();nextQ()}
+function capWin(){
+ if(!G||G.mode!=='cap')return;G.busy=true;G.wait=false;
+ $('fb').className='fb on good';$('fb').textContent=`${nameOf(G.sp,G.st)} est épuisé !`;
+ $('qbox').innerHTML=`<div class="throwbox"><p class="story" style="font-size:22px">Lance une sphère pour l’attraper !</p><button class="btn vio" data-act="throw">${BALL}Lancer la sphère</button></div>`;
+ $('qbox').querySelector('button')?.focus({preventScroll:true});
+}
+function say(t){$('fb').textContent=t;const m=$('tm');if(m)m.textContent=t}
+function doThrow(){
+ if(!G||G.mode!=='cap'||G.throwing)return;G.throwing=true;G.thrown=true;
+ $('qbox').innerHTML='<div class="throwbox"><p class="story" id="tm" style="font-size:30px"></p></div>';$('fb').className='fb on good';say('Allez, sphère !');
+ throwBall(()=>endCap(true));
+}
+function throwBall(done){
+ const a=$('arena').querySelector('.arena'),foe=$('foe'),me=$('me');if(!a||!foe||!me)return done();
+ const ar=a.getBoundingClientRect(),fr=foe.getBoundingClientRect(),mr=me.getBoundingClientRect(),bs=Math.max(40,ar.width*.13);
+ const sx=mr.left-ar.left+mr.width*.75,sy=mr.top-ar.top+mr.height*.25,ex=fr.left-ar.left+fr.width/2,ey=fr.top-ar.top+fr.height*.4,gy=fr.height*.38;
+ const b=document.createElement('div');b.className='ball toss';b.innerHTML=BALL;
+ b.style.cssText=`width:${bs}px;height:${bs}px;left:${sx-bs/2}px;top:${sy-bs/2}px;--dx:${ex-sx}px;--dy:${ey-sy}px;--gy:${gy}px`;
+ a.appendChild(b);sfx.tap();
+ const T=(ms,fn)=>setTimeout(()=>{if(G&&G.thrown)fn()},ms);
+ T(800,()=>{foe.classList.add('absorb');tone(900,.25,'triangle');tone(500,.3,'triangle',.1)});
+ T(1350,()=>{b.className='ball drop'});
+ T(1980,()=>{b.className='ball landed'});
+ [2100,2900,3700].forEach((ms,i)=>T(ms,()=>{b.classList.add('wob');tone(300+i*60,.15,'square');say(['Une secousse…','Deux secousses…','Trois secousses…'][i]);setTimeout(()=>b.classList.remove('wob'),620)}));
+ T(4500,()=>{b.classList.add('done');sfx.win();say('Clic ! Attrapé !');
+  for(let i=0;i<8;i++){const k=document.createElement('span'),an=i/8*6.283;k.className='spk';k.textContent='★';k.style.cssText=`left:${ex}px;top:${ey+gy}px;--sx:${Math.cos(an)*70}px;--sy:${Math.sin(an)*70-20}px`;a.appendChild(k);setTimeout(()=>k.remove(),900)}});
+ T(5500,done);
+}
+function cont(){if(!G||!G.wait)return;G.wait=false;if(G.pausedAt){G.end+=Date.now()-G.pausedAt;G.pausedAt=0}if(G.after){const d=G.after;G.after=null;return G.mode==='cap'?endCap(d==='win'):endBattle(d==='win')}if(G.mode==='serie'&&G.qn>=G.total)return endDefi();nextQ()}
 
 function finishWith(evos,then){if(!evos.length)return then();const [id,a,b]=evos.shift();evoScreen(id,a,b,()=>finishWith(evos,then))}
 function evoScreen(id,a,b,then){
@@ -886,7 +972,7 @@ function endCap(win){
   if(!had){S.col[G.sp]={stage:G.st,xp:EVO[G.st-1]};tags.push(['new','Nouveau dans ton carnet !'])}
   else{if(had.stage<G.st){had.stage=G.st;had.xp=Math.max(had.xp,EVO[G.st-1]);tags.push(['new','Nouvelle forme dans ton carnet !'])}else{addXP(G.sp,5,evos);tags.push(['','Déjà dans ton équipe : +5 XP pour lui'])}}
   G.coins+=3+stars*2;
-  S.stars[k][p-1]=Math.max(S.stars[k][p-1],stars);
+  setStar(k,p,stars);
   if(stars>=2&&p<5&&!S.allOpen&&S.unl[k]<=p){S.unl[k]=p+1;tags.push(['',`Niveau ${p+1} débloqué : ${levelName(k,p+1)} !`])}
  }else anim('foe','flee');
  addXP(S.partner,G.xp,evos);S.coins+=G.coins;save();
@@ -903,7 +989,7 @@ function endCap(win){
   ${win&&stars<2&&p<5&&p+1>openTo(k)?`<p class="note">Attrape une créature avec 1 erreur au plus pour ouvrir le niveau ${p+1}.</p>`:''}
   <div class="row"><button class="btn" data-cap="${k}:${p}">Nouvelle rencontre</button>${nextOk?`<button class="btn alt" data-cap="${k}:${p+1}">Niveau suivant</button>`:''}<button class="btn alt" data-zone="${k}">La zone</button><button class="btn alt" data-act="home">La carte</button></div></div>`;
   show('res');
- }),win?900:700);
+ }),win?500:700);
 }
 function endBattle(win){
  stop();const k=G.zone,z=ZONES[k],evos=[],g=G;let tag='';
@@ -974,7 +1060,7 @@ function parent(){
  const pct=s=>s[1]?Math.round(100*s[0]/s[1])+' %':'–';
  $('pbody').innerHTML=`<div class="panel"><h2>D’après le programme officiel</h2>
  <p>Les calculs suivent la partie CE1 du programme de mathématiques du cycle 2 (arrêté du 22 octobre 2024, BO n°41 du 31 octobre 2024) : faits numériques, procédures de calcul mental, types de problèmes et nombres jusqu’à 1 000. La répartition par période est une progression proposée.</p>
- <p>Chaque zone a 5 niveaux, un par période. Au départ, ils sont ouverts jusqu’à la période en cours (${PER[P0-1].toLowerCase()}). Une capture avec au plus une erreur (2 étoiles) ouvre le niveau suivant.</p>
+ <p>Chaque zone a 5 niveaux, un par période. Les problèmes ont en plus un « niveau 0 » très simple (nombres jusqu’à 15), toujours ouvert. Au départ, ils sont ouverts jusqu’à la période en cours (${PER[P0-1].toLowerCase()}). Une capture avec au plus une erreur (2 étoiles) ouvre le niveau suivant.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><select id="perAll" aria-label="Période" style="flex:1;min-width:220px">${PER.map((x,i)=>`<option value="${i+1}" ${i+1===P0?'selected':''}>${x}</option>`).join('')}</select><button class="btn alt" data-act="perAll" style="font-size:16px;min-height:44px">Ouvrir jusqu’à cette période partout</button></div></div>
  <div class="panel"><h2>Options de jeu</h2>
  <label class="chk"><input type="checkbox" id="noTime" ${S.noTime?'checked':''}> Jouer sans chrono</label>
@@ -1009,6 +1095,7 @@ document.addEventListener('click',e=>{
  if(a==='sound'){S.sound=!S.sound;save();$('snd').innerHTML=S.sound?SND_ON:SND_OFF;return sfx.tap()}
  if(a==='evook'){const th=G?.evoThen;if(G)G.evoThen=null;return th?th():home()}
  if(a==='cont')return cont();
+ if(a==='throw')return doThrow();
  if(a==='sch'){const w=$('schw');if(w)w.hidden=false;t.remove();return}
  if(a==='reset1'){t.textContent='Sûr ? Toucher encore pour effacer';t.dataset.act='reset2';return}
  if(a==='reset2'){S=clone(DEF);save();gateOk=false;return starters()}
