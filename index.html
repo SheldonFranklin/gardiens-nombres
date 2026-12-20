@@ -1061,7 +1061,7 @@ function fsToggle(){
 function toast(t){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;e.className='on';clearTimeout(e._t);e._t=setTimeout(()=>e.className='',4000)}
 
 fsSetup();
-function boot(d){S=(d&&d.ver===1&&d.col)?merge(d):load();H?.snapshot?.(()=>S);S.starter?home():starters();syncInit()}
+function boot(d){try{navigator.storage?.persist?.()}catch(e){}S=(d&&d.ver===1&&d.col)?merge(d):load();H?.snapshot?.(()=>S);S.starter?home():starters();syncInit()}
 H?.ready?H.ready(boot):boot(H?.data??{});
 }
 </script>
