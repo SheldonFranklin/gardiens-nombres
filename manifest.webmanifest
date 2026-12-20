@@ -1,6 +1,6 @@
 {
-  "name": "PokéMaths",
-  "short_name": "PokéMaths",
+  "name": "Calcul’Dex",
+  "short_name": "Calcul’Dex",
   "description": "Attrape des créatures en réussissant des calculs du programme de CE1.",
   "lang": "fr",
   "start_url": "./",
