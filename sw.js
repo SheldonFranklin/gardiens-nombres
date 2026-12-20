@@ -1,7 +1,7 @@
 // Garde le jeu disponible hors ligne. Les fichiers sont servis depuis le cache,
-// puis mis à jour en arrière-plan : une nouvelle version déposée sur Netlify
+// puis mis à jour en arrière-plan : une nouvelle version mise en ligne
 // apparaît au lancement suivant.
-const CACHE = 'gardiens-v2';
+const CACHE = 'gardiens-v3';
 const FILES = [
   './',
   'index.html',

@@ -346,6 +346,7 @@ function merge(d){const s=clone(DEF);for(const k in d)if(k in s)s[k]=(s[k]&&type
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)return merge(d)}catch(e){}return clone(DEF)}
 let S=clone(DEF);
 const CODE_TAG='GARDIENS1-',SYNC_SAFE=['start','home','zone','carnet','team','shop'];
+function syncRefresh2(){if(document.querySelector('.screen.on')?.id==='parent')parent()}
 function syncRefresh(){S.starter?home():starters()}
 /* ---------- sauvegarde partagée : même compte Claude sur téléphone et tablette ---------- */
 const SYNC={ref:null,on:false,timer:0,busy:false,dirty:false,pending:null,dev:Math.random().toString(36).slice(2)};
@@ -364,24 +365,68 @@ function syncAdopt(d){
  S=merge(d);saveLocal();syncRefresh();toast('Progression récupérée depuis ton autre appareil.');
 }
 function syncPending(){if(SYNC.pending){const d=SYNC.pending;SYNC.pending=null;S=merge(d);saveLocal()}}
+/* ---------- synchronisation hors Claude : « code famille » + Firestore (REST) ----------
+   Renseigner projectId et apiKey (console Firebase) pour activer. Vide = sauvegarde locale + code manuel. */
+const CLOUD={projectId:'',apiKey:''};
+const FAM_KEY='gardiens-famille';
+const cloudOn=()=>!!(CLOUD.projectId&&CLOUD.apiKey);
+const famCode=()=>{try{return localStorage.getItem(FAM_KEY)||''}catch(e){return ''}};
+const famNew=()=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let o='';const a=new Uint32Array(8);crypto.getRandomValues(a);for(const n of a)o+=c[n%c.length];return o.slice(0,4)+'-'+o.slice(4)};
+const famNorm=v=>(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^(.{4})(.{4}).*/,'$1-$2');
+function cloudRef(code){
+ const url='https://firestore.googleapis.com/v1/projects/'+CLOUD.projectId+'/databases/(default)/documents/saves/'+code+'?key='+CLOUD.apiKey;
+ let cb=null,err=null,timer=0,stop=false;
+ const poll=async()=>{
+  if(stop||!cb)return;
+  try{const r=await fetch(url);
+   if(r.status===404)cb({exists:false,data:()=>null,metadata:{}});
+   else if(r.ok){const j=await r.json(),F=j.fields||{};cb({exists:true,metadata:{},data:()=>({save:F.save?.stringValue,t:Number(F.t?.integerValue||0),dev:F.dev?.stringValue})})}
+   else err&&err()}catch(e){err&&err()}
+ };
+ const sched=()=>{clearTimeout(timer);timer=setTimeout(async()=>{if(!document.hidden)await poll();sched()},20000)};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+ return{
+  async set(o){const r=await fetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{save:{stringValue:o.save},t:{integerValue:String(o.t)},dev:{stringValue:o.dev}}})});if(!r.ok)throw new Error('sync')},
+  onSnapshot(c,e){cb=c;err=e;poll();sched()},
+  close(){stop=true;clearTimeout(timer)}
+ };
+}
+function cloudStart(code){
+ if(SYNC.ref?.close)SYNC.ref.close();
+ SYNC.on=false;SYNC.ref=cloudRef(code);
+ if(!S.t&&S.played)S.t=1;
+ SYNC.ref.onSnapshot(snapHandler,()=>{});
+}
+function snapHandler(s){
+ SYNC.on=true;const r=s.exists?s.data():null;
+ if(r&&r.dev===SYNC.dev)return;
+ if(r&&typeof r.save==='string'&&(r.t||0)>(S.t||0)){try{syncAdopt(JSON.parse(r.save))}catch(e){}}
+ else if((S.t||0)>0&&(r?(S.t||0)>(r.t||0):!s.metadata?.fromCache))syncWrite();
+}
 async function syncInit(){
- if(!window.claude?.use)return;
+ if(!window.claude?.use){if(cloudOn()&&famCode())cloudStart(famCode());return}
  try{
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
   const id=await user.id();if(!id)return;
   if(!S.t&&S.played)S.t=1;
   SYNC.ref=db.doc('data/users/'+id+'/progression');
-  SYNC.ref.onSnapshot(s=>{
-   SYNC.on=true;const r=s.exists?s.data():null;
-   if(r&&r.dev===SYNC.dev)return;
-   if(r&&typeof r.save==='string'&&(r.t||0)>(S.t||0)){try{syncAdopt(JSON.parse(r.save))}catch(e){}}
-   else if((S.t||0)>0&&(r?(S.t||0)>(r.t||0):!s.metadata?.fromCache))syncWrite();
-  },()=>{});
+  SYNC.ref.onSnapshot(snapHandler,()=>{});
  }catch(e){}
 }
 /* code de sauvegarde, pour passer d'un appareil à l'autre sans compte */
 function saveCode(){return CODE_TAG+btoa(unescape(encodeURIComponent(JSON.stringify(S))))}
 function readCode(c){c=(c||'').replace(/\s+/g,'');if(!c.startsWith(CODE_TAG))return null;try{const d=JSON.parse(decodeURIComponent(escape(atob(c.slice(CODE_TAG.length)))));return d&&d.ver===DEF.ver?d:null}catch(e){return null}}
+function famPanel(){
+ if(!cloudOn()||window.claude?.use)return '';
+ const c=famCode();
+ return `<div class="panel"><h2>Code famille (synchronisation automatique)</h2>
+ ${c?`<p>${SYNC.on?'<b>Synchronisée</b>':'Connexion en cours…'} avec le code <b style="font-size:22px;letter-spacing:2px">${c}</b>. Saisis le même code sur le téléphone et la tablette : la progression suit toute seule.</p>
+ <button class="btn alt" data-act="fquit" style="font-size:16px;min-height:44px">Arrêter la synchronisation sur cet appareil</button>`
+ :`<p>Pour partager la progression entre téléphone et tablette, crée un code sur un appareil, puis saisis-le sur l’autre.</p>
+ <button class="btn" data-act="fcreate" style="font-size:16px;min-height:44px">Créer un code famille</button>
+ <p class="note" style="margin-top:12px">Ou saisir un code déjà créé :</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="fin" type="text" maxlength="9" autocapitalize="characters" autocomplete="off" aria-label="Code famille" placeholder="ABCD-2345" style="flex:1;min-width:140px;font:inherit;font-size:20px;min-height:44px;border-radius:12px;border:2px solid #9cc3dd;padding:6px 10px;background:var(--soft);color:var(--cink)"><button class="btn" data-act="fjoin" style="font-size:16px;min-height:44px">Rejoindre</button></div>
+ <span id="fmsg" class="note" role="status"></span>`}</div>`}
 function savePanel(){return `<div class="panel"><h2>Sauvegarde sur plusieurs appareils</h2>
  <p>${SYNC.on?'<b>Synchronisée</b> : la progression est enregistrée sur ton compte Claude. Ouvre le jeu avec le même compte sur le téléphone ou la tablette, elle suit automatiquement.':'Ici, la progression est enregistrée <b>sur cet appareil seulement</b>. Pour la passer sur un autre appareil, copie ce code puis colle-le dans l’espace parent de l’autre appareil.'}</p>
  <p class="note">Code de sauvegarde de cet appareil :</p>
@@ -391,6 +436,10 @@ function savePanel(){return `<div class="panel"><h2>Sauvegarde sur plusieurs app
  <textarea id="sin" rows="3" aria-label="Coller un code de sauvegarde" placeholder="Colle le code ici" style="width:100%;font:13px/1.3 monospace;border-radius:12px;border:2px solid #9cc3dd;padding:8px;background:var(--soft);color:var(--cink)"></textarea>
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn" data-act="sload" style="font-size:16px;min-height:44px">Charger ce code</button><span id="smsg2" class="note" role="status"></span></div></div>`}
 function saveAct(act,t){
+ if(act==='fcreate'){const c=famNew();try{localStorage.setItem(FAM_KEY,c)}catch(e){}save();cloudStart(c);syncWrite();toast('Code famille : '+c);syncRefresh2();return true}
+ if(act==='fjoin'){const c=famNorm($('fin').value);if(c.length!==9){$('fmsg').textContent='Le code a 8 caractères, par exemple ABCD-2345.';return true}
+  try{localStorage.setItem(FAM_KEY,c)}catch(e){}S.t=Math.min(S.t||0,1);cloudStart(c);toast('Recherche de la progression…');syncRefresh2();return true}
+ if(act==='fquit'){try{localStorage.removeItem(FAM_KEY)}catch(e){}if(SYNC.ref?.close)SYNC.ref.close();SYNC.ref=null;SYNC.on=false;syncRefresh2();return true}
  if(act==='scopy'){const a=$('scode');(navigator.clipboard?.writeText(a.value)||Promise.reject()).then(()=>toast('Code copié !'),()=>{a.focus();a.select();toast('Code sélectionné : utilise « Copier ».')});return true}
  if(act==='sshare'){navigator.share({title:document.title,text:$('scode').value}).catch(()=>{});return true}
  if(act==='sload'){const d=readCode($('sin').value);if(!d){$('smsg2').textContent='Ce code n’est pas valable pour ce jeu.';return true}
@@ -941,7 +990,7 @@ function parent(){
  <div class="panel"><h2>Tables de multiplication</h2>
  <label class="chk"><input type="checkbox" id="tabAuto" ${S.tabAuto?'checked':''}> Suivre la progression de l’année</label>
  <div class="tabs" style="margin-top:10px">${[2,3,4,5,6,7,8,9,10].map(t=>`<label><input type="checkbox" data-tab="${t}" ${S.tables.includes(t)?'checked':''} ${S.tabAuto?'disabled':''}> Table de ${t}</label>`).join('')}</div></div>
- ${savePanel()}
+ ${famPanel()}${savePanel()}
  <div class="panel"><h2>Remise à zéro</h2><p>${S.played} parties jouées, ${Object.keys(S.col).length} créatures. Efface toute la progression.</p><button class="btn warn" data-act="reset1">Tout effacer</button></div>`;
  show('parent');
 }
