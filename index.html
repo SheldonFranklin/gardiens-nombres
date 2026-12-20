@@ -116,6 +116,26 @@ header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px
 .fb{min-height:54px;margin-top:12px;text-align:center;font-size:22px;font-weight:700;border-radius:18px;padding:8px 10px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;opacity:0;transition:opacity .2s}
 .fb.on{opacity:1}.fb.good{background:var(--ok)}.fb.bad{background:#fff;color:#173042}.fb.bad b{color:var(--bad)}
 .fb .btn{font-size:17px;min-height:44px;padding:6px 14px}
+.aidbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.aidbar .btn{font-size:16px;min-height:44px;padding:6px 14px}
+.aidbar .btn.on{background:var(--violet);color:#fff;box-shadow:0 5px 0 #4529a3}
+.pose{background:var(--soft);color:var(--cink);border-radius:18px;padding:10px;display:grid;gap:8px;justify-items:center}
+.psign{display:flex;gap:8px;align-items:center;font-weight:600}
+.psign button{width:56px;height:48px;border-radius:14px;background:#fff;color:#173042;font-size:30px;font-weight:700;box-shadow:0 4px 0 rgba(0,0,0,.14)}
+.psign button.on{background:var(--violet);color:#fff;box-shadow:0 4px 0 #4529a3}
+.pgrid{display:grid;grid-template-columns:34px repeat(4,52px);gap:5px;align-items:center;justify-items:center}
+.pgrid .h{font-size:13px;font-weight:700;opacity:.7}
+.pgrid .sg{font-size:32px;font-weight:700}
+.pc{width:52px;height:52px;border-radius:12px;background:var(--card);color:var(--cink);font-size:28px;font-weight:700;border:3px solid #9cc3dd;padding:0}
+.pc.s{width:34px;height:34px;font-size:18px;border-style:dashed;opacity:.9}
+.pc.sel{border-color:var(--sun);box-shadow:0 0 0 4px rgba(255,201,40,.55)}
+.pline{grid-column:1/-1;height:4px;border-radius:2px;background:var(--cink);width:100%}
+.pacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pacts button{min-height:44px;border-radius:14px;background:#fff;color:#173042;font-weight:600;padding:6px 12px;font-size:15px;box-shadow:0 3px 0 rgba(0,0,0,.14)}
+.hint{font-size:13px;opacity:.8;text-align:center;margin:0}
+.disp.inact{opacity:.55;border-style:dashed}
+@media (orientation:landscape) and (max-height:850px){.pose{gap:5px;padding:8px}.pc{width:44px;height:44px;font-size:24px}.pc.s{width:28px;height:28px;font-size:15px}.pgrid{grid-template-columns:30px repeat(4,44px);gap:4px}.psign button{height:42px}.hint{display:none}.pgrid .h{font-size:12px}.aidbar{margin:2px 0}.aidbar .btn{min-height:40px}#qbox .story{font-size:17px}}
+@media(max-height:599px){.pc{width:40px;height:40px;font-size:22px}.pc.s{width:28px;height:28px;font-size:15px}.pgrid{grid-template-columns:28px repeat(4,40px);gap:4px}.pose{gap:5px;padding:6px}.psign button{height:40px}}
 .sch{margin:6px 0 10px;font-size:15px}
 .srow{display:flex;align-items:stretch;gap:6px;margin-top:4px}
 .srow .nm{flex:0 0 3.8em;font-weight:600;align-self:center;text-align:right}.srow .nm:empty{display:none}
@@ -878,9 +898,36 @@ function nextQ(){
   h=`<p class="ask">${q.opts?'Touche le bon nombre :':'Choisis la bonne réponse :'}</p><div class="q">${hole(q.txt)}</div><div class="choices">${opts.map(v=>`<button class="ch" data-v="${v}">${f(v)}</button>`).join('')}</div>`;
  }else if(q.story){
   const help=G.lvl<=3;
-  h=`<div class="qa"><div><p class="story">${q.story}</p>${q.sch?`<div id="schw" ${help?'':'hidden'}>${schema(q.sch)}</div>${help?'':'<p style="text-align:center"><button class="btn alt" data-act="sch" style="font-size:16px;min-height:44px">Montre-moi le schéma</button></p>'}`:''}</div><div>${keypad(true)}<p class="unit">${q.unit}</p></div></div>`;
+  h=`<div class="qa"><div><p class="story">${q.story}</p><div class="aidbar">${q.sch?'<button class="btn alt" data-aid="sch">Schéma</button>':''}<button class="btn alt" data-aid="pose">Poser l’opération</button></div><div id="aid"></div></div><div>${keypad(true)}<p class="unit">${q.unit}</p></div></div>`;
  }else h=`<div class="q">${hole(q.txt,true)}</div>${keypad(false)}`;
  $('qbox').innerHTML=h;
+ if(q.story){G.pose=null;G.sel=null;G.aid=(G.lvl<=3&&q.sch)?'sch':'';drawAid()}
+}
+const PROWS=[['c','Retenues'],['a',''],['b',''],['r','Résultat']];
+function poseInit(){return {sign:'+',v:{c:['','','',''],a:['','','',''],b:['','','',''],r:['','','','']}}}
+function drawAid(){
+ const el=$('aid');if(!el||!G||!G.q)return;
+ document.querySelectorAll('.aidbar [data-aid]').forEach(b=>b.classList.toggle('on',b.dataset.aid===G.aid));
+ $('disp')?.classList.toggle('inact',G.aid==='pose'&&!!G.sel);
+ if(G.aid==='sch'){el.innerHTML=schema(G.q.sch);return}
+ if(G.aid!=='pose'){el.innerHTML='';return}
+ if(!G.pose)G.pose=poseInit();const P=G.pose;
+ const cell=(r,i)=>`<button class="pc ${r==='c'?'s':''} ${G.sel===r+i?'sel':''}" data-pc="${r}${i}" aria-label="${{c:'Retenue',a:'Premier nombre',b:'Deuxième nombre',r:'Résultat'}[r]}, ${['milliers','centaines','dizaines','unités'][i]}">${P.v[r][i]}</button>`;
+ el.innerHTML=`<div class="pose"><div class="psign"><span>Signe :</span><button data-psign="+" class="${P.sign==='+'?'on':''}" aria-label="Plus">+</button><button data-psign="-" class="${P.sign==='-'?'on':''}" aria-label="Moins">−</button></div>
+ <div class="pgrid"><span></span>${['m','c','d','u'].map(x=>`<span class="h">${x}</span>`).join('')}
+ <span></span>${[0,1,2,3].map(i=>cell('c',i)).join('')}
+ <span></span>${[0,1,2,3].map(i=>cell('a',i)).join('')}
+ <span class="sg">${P.sign==='+'?'+':'−'}</span>${[0,1,2,3].map(i=>cell('b',i)).join('')}
+ <span class="pline"></span>
+ <span></span>${[0,1,2,3].map(i=>cell('r',i)).join('')}</div>
+ <p class="hint">Touche une case, puis écris avec le pavé. Touche la réponse pour revenir à elle.</p>
+ <div class="pacts"><button data-act="pcopy">Recopier en réponse</button><button data-act="pclear">Tout effacer</button></div></div>`;
+}
+function poseKey(k){
+ const r=G.sel[0],i=+G.sel[1],row=G.pose.v[r],dir=r==='r'?-1:r==='c'?0:1;
+ if(k==='del'){if(row[i]!=='')row[i]='';else if(dir){const j=i-dir;if(j>=0&&j<4){G.sel=r+j;G.pose.v[r][j]=''}}}
+ else{row[i]=k;if(dir){const j=i+dir;if(j>=0&&j<4)G.sel=r+j}}
+ sfx.tap();drawAid();
 }
 function drawDefi(){
  const D=DEFIS[G.defi],q=G.q,left=Math.max(0,G.end-(G.pausedAt||Date.now())),serie=G.mode==='serie';
@@ -891,6 +938,7 @@ function drawDefi(){
 function keypad(disp){return `<div class="pad">${disp?'<output id="disp" class="disp">&nbsp;</output>':''}<div class="keys">${[1,2,3,4,5,6,7,8,9].map(k=>`<button class="key" data-k="${k}">${k}</button>`).join('')}<button class="key del" data-k="del" aria-label="Effacer">⌫</button><button class="key" data-k="0">0</button><button class="key go" data-k="ok">OK</button></div></div>`}
 function padKey(k){
  if(!G||G.busy||G.wait||!$('disp'))return;
+ if(G.sel&&G.pose&&k!=='ok')return poseKey(k);
  const empty=$('disp').classList.contains('hole')?'?':'&nbsp;';
  if(k==='del')G.input=G.input.slice(0,-1);
  else if(k==='ok'){if(G.input!=='')answer(+G.input===G.q.ans);return}
@@ -1096,7 +1144,15 @@ document.addEventListener('click',e=>{
  if(a==='evook'){const th=G?.evoThen;if(G)G.evoThen=null;return th?th():home()}
  if(a==='cont')return cont();
  if(a==='throw')return doThrow();
- if(a==='sch'){const w=$('schw');if(w)w.hidden=false;t.remove();return}
+ if(t.dataset.aid||t.dataset.psign||t.dataset.pc||a==='pcopy'||a==='pclear'){
+  if(!G||G.busy||G.wait||!G.q||!G.q.story)return;sfx.tap();
+  if(t.dataset.aid){G.aid=G.aid===t.dataset.aid?'':t.dataset.aid;if(G.aid!=='pose')G.sel=null;return drawAid()}
+  if(!G.pose)G.pose=poseInit();
+  if(t.dataset.psign){G.pose.sign=t.dataset.psign;return drawAid()}
+  if(t.dataset.pc){G.sel=G.sel===t.dataset.pc?null:t.dataset.pc;return drawAid()}
+  if(a==='pclear'){G.pose=poseInit();G.sel=null;return drawAid()}
+  if(a==='pcopy'){const n=G.pose.v.r.join('');if(n===''){toast('Écris d’abord le résultat dans la dernière ligne.');return}G.input=String(+n).slice(0,4);G.sel=null;const d=$('disp');if(d)d.textContent=G.input;return drawAid()}
+ }
  if(a==='reset1'){t.textContent='Sûr ? Toucher encore pour effacer';t.dataset.act='reset2';return}
  if(a==='reset2'){S=clone(DEF);save();gateOk=false;return starters()}
  if(a==='perAll'){const v=+$('perAll').value;for(const k in S.unl)S.unl[k]=v;for(const k in S.lvl)S.lvl[k]=v;save();return parent()}
@@ -1112,6 +1168,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.k)return padKey(t.dataset.k);
  if(t.classList.contains('ch')){const ok=+t.dataset.v===G.q.ans;t.classList.add(ok?'right':'wrong');if(!ok)document.querySelectorAll('.ch').forEach(c=>{if(+c.dataset.v===G.q.ans)c.classList.add('right')});return answer(ok)}
 });
+document.addEventListener('click',e=>{if(G&&G.sel&&e.target.closest('#disp')){G.sel=null;drawAid()}});
 document.addEventListener('keydown',e=>{
  if(!G||!$('play').classList.contains('on'))return;
  if(G.wait&&e.key==='Enter'){e.preventDefault();return cont()}
